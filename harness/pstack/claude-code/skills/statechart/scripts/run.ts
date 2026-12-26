@@ -4,7 +4,6 @@ import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { inspect } from "node:util";
 import { boundRun, chartRun, configText } from "./backends/cfg.ts";
 import { plainText } from "./backends/plain-text.ts";
 import { readConfig } from "./frontends/config.ts";
@@ -93,13 +92,7 @@ const runChild = (file: string, args: string[], options: { cwd: string; env: Nod
     );
   });
 
-export const messageOf = (error: unknown) =>
-  typeof error === "object" &&
-  error !== null &&
-  "message" in error &&
-  typeof error.message === "string"
-    ? error.message
-    : inspect(error);
+export { messageOf } from "./message.ts";
 
 const joined = (files: string[]): Output => {
   const fds: number[] = [];
