@@ -87,14 +87,17 @@ function checkMarketplace({ cwd, base, mergeBase, head, name, problems }) {
   if (!isDeepStrictEqual(beforeRest, afterRest)) {
     problems.push(`${MARKETPLACE}: changes fields other than "plugins"`);
   }
-  if (!Array.isArray(afterPlugins) || afterPlugins.length !== beforePlugins.length + 1) {
+  if (!Array.isArray(beforePlugins) || !Array.isArray(afterPlugins) || afterPlugins.length !== beforePlugins.length + 1) {
     problems.push(`${MARKETPLACE}: must add exactly one plugin entry and change no others`);
     return undefined;
   }
-  const index = afterPlugins.findIndex((_, i) =>
-    isDeepStrictEqual([...afterPlugins.slice(0, i), ...afterPlugins.slice(i + 1)], beforePlugins)
-  );
-  if (index === -1) {
+  // Match the suffix first so duplicate entries still select the earliest possible insertion.
+  // Each existing entry is compared at most twice, without rebuilding the list for every candidate.
+  let index = beforePlugins.length;
+  while (index > 0 && isDeepStrictEqual(beforePlugins[index - 1], afterPlugins[index])) index--;
+  let prefix = 0;
+  while (prefix < index && isDeepStrictEqual(beforePlugins[prefix], afterPlugins[prefix])) prefix++;
+  if (prefix !== index) {
     problems.push(`${MARKETPLACE}: edits, removes, or reorders existing plugin entries`);
     return undefined;
   }

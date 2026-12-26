@@ -53,7 +53,7 @@ function addPluginFolder(cwd, name, manifest = {}) {
 }
 
 // A repository whose main branch has one plugin, with a "pr" branch that adds Acme the way a real submission does.
-function setup({ entries = [EXISTING, NEW], rows = [row("existing", EXISTING.description), row("acme", NEW.description)] } = {}) {
+function setup({ before = [EXISTING], entries = [EXISTING, NEW], rows = [row("existing", EXISTING.description), row("acme", NEW.description)] } = {}) {
   const cwd = mkdtempSync(join(tmpdir(), "new-plugin-pr-"));
   repos.push(cwd);
   git(cwd, "init", "-q", "-b", "main");
@@ -61,7 +61,7 @@ function setup({ entries = [EXISTING, NEW], rows = [row("existing", EXISTING.des
   git(cwd, "config", "user.name", "Test");
   git(cwd, "config", "core.hooksPath", "/dev/null");
   git(cwd, "config", "commit.gpgsign", "false");
-  write(cwd, ".cursor-plugin/marketplace.json", marketplace([EXISTING]));
+  write(cwd, ".cursor-plugin/marketplace.json", marketplace(before));
   write(cwd, "README.md", readme([row("existing", EXISTING.description)]));
   write(cwd, ".github/workflows/validate-plugins.yml", "name: Validate plugins\n");
   addPluginFolder(cwd, "existing");
@@ -97,6 +97,25 @@ test("accepts an entry inserted mid-list", () => {
     rows: [row("acme", NEW.description), row("existing", EXISTING.description)],
   });
   assert.deepEqual(check(cwd).problems, []);
+});
+
+test("accepts a single insertion between unchanged entries, including nested metadata", () => {
+  const other = { name: "other", source: "third_party/other", minClientVersions: { cursor: "1" } };
+  const cwd = setup({ before: [EXISTING, other], entries: [EXISTING, NEW, other] });
+  assert.deepEqual(check(cwd), { name: "acme", problems: [] });
+});
+
+test("rejects an edit on either side of an insertion and a reordered suffix", () => {
+  const other = { name: "other", source: "third_party/other", minClientVersions: { cursor: "1" } };
+  const before = [EXISTING, other];
+  for (const entries of [
+    [{ ...EXISTING, description: "Changed." }, NEW, other],
+    [EXISTING, NEW, { ...other, minClientVersions: { cursor: "2" } }],
+    [NEW, other, EXISTING],
+    [EXISTING, NEW, EXISTING],
+  ]) {
+    assertRejected(check(setup({ before, entries })), /edits, removes, or reorders/);
+  }
 });
 
 test("rejects a plugin that adds skills or rules", () => {
