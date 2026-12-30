@@ -5,8 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { killGroup } from "./kill.ts";
-import { shortName } from "./lean/ir.ts";
-import { messageOf } from "./run.ts";
+import { messageOf } from "./message.ts";
 
 const USAGE = `Usage: statechart SPEC.tla [--config FILE] [--view FILE] [--out DIR]
        statechart FILE.lean THEOREM [--view FILE] [--tactics] [--out DIR]
@@ -73,6 +72,7 @@ try {
     if (flags.config !== undefined) throw new Error("--config applies only to TLA+ specs.");
     if (args.positionals.length !== 2) throw new Error("Give FILE.lean and THEOREM.");
     const [leanFile, theorem] = args.positionals;
+    const { shortName } = await import("./lean/ir.ts");
     const out =
       flags.out ??
       path.join(path.dirname(leanFile), `${sanitizeDirName(shortName(theorem))}-proof`);

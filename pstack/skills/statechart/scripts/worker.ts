@@ -3,12 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { inspect } from "node:util";
-import { checkView } from "./frontends/view.ts";
-import { checkLeanView } from "./lean/frontends/view.ts";
-import { compileLean } from "./lean/pipeline.ts";
-import { extractFacts } from "./lean/run.ts";
-import { compile } from "./pipeline.ts";
-import { check, messageOf } from "./run.ts";
+import { messageOf } from "./message.ts";
 
 const [mode, stage, ...rest] = process.argv.slice(2);
 
@@ -16,7 +11,13 @@ try {
   const draft = path.join(stage, "draft");
   let exit: number;
 
+  // Each invocation runs one compiler. Keep the other mode out of the worker's startup path.
   if (mode === "lean") {
+    const [{ checkLeanView }, { compileLean }, { extractFacts }] = await Promise.all([
+      import("./lean/frontends/view.ts"),
+      import("./lean/pipeline.ts"),
+      import("./lean/run.ts"),
+    ]);
     const [leanFile, theorem, tacticsFlag, viewFile] = rest;
     const view = checkLeanView(
       viewFile ? await import(pathToFileURL(path.resolve(viewFile)).href) : {},
@@ -36,6 +37,11 @@ try {
       }
     }
   } else {
+    const [{ checkView }, { compile }, { check }] = await Promise.all([
+      import("./frontends/view.ts"),
+      import("./pipeline.ts"),
+      import("./run.ts"),
+    ]);
     const [specFile, configFile, viewFile] = rest;
     const view = checkView(
       viewFile ? await import(pathToFileURL(path.resolve(viewFile)).href) : {},
