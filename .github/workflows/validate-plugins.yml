@@ -17,6 +17,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Check for marketplace-only changes
+        id: changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # Compare the PR merge tree to its base. A missing base or failed diff runs the full suite.
+          if git diff --quiet --no-renames "$BASE_SHA" HEAD -- . \
+            ':(exclude)third_party/**' ':(exclude).cursor-plugin/marketplace.json' ':(exclude)README.md'; then
+            echo "marketplace_only=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: actions/setup-node@v4
         with:
@@ -32,7 +45,9 @@ jobs:
         run: node --test scripts/test/*.test.mjs
 
       - name: Check generated pstack harness trees
+        if: steps.changes.outputs.marketplace_only != 'true'
         run: node scripts/generate-pstack-harness-trees.mjs --check
 
       - name: Test pstack skill scripts
+        if: steps.changes.outputs.marketplace_only != 'true'
         run: node --disable-warning=ExperimentalWarning --test pstack/skills/*/scripts/test/*.test.ts
